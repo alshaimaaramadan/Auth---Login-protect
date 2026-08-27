@@ -1,0 +1,9 @@
+# Normalize every text file to LF in the repository, whatever the checkout
+# platform does locally. Without this, files written by different tools on
+# Windows land in commits with different line endings and every later edit shows
+# up as a whole-file diff.
+* text=auto eol=lf
+
+# Screenshots are bytes, not text. Left to `text=auto` git would guess, and a
+# wrong guess corrupts the file.
+*.png binary
