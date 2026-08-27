@@ -116,6 +116,22 @@ class ProfileResponse(BaseModel):
     last_sign_in_at: str | None
 
 
+class DashboardResponse(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "message": "Welcome back, test@example.com.",
+                "user_id": "0c9f1a4e-6f1e-4a2e-9f4b-2f1c0d3a5b7e",
+                "widgets": ["audits", "keywords", "backlinks"],
+            }
+        }
+    )
+
+    message: str
+    user_id: str
+    widgets: list[str]
+
+
 class PublicInfoResponse(BaseModel):
     model_config = ConfigDict(
         json_schema_extra={

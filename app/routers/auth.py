@@ -12,11 +12,12 @@ from __future__ import annotations
 import logging
 
 import httpx
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Depends, Response, status
 from supabase import AuthApiError, AuthError, AuthRetryableError
 
 from app.errors import ApiError
 from app.schemas import Credentials, ErrorResponse, LoginResponse, SignUpResponse
+from app.security import UNAUTHORIZED, CurrentUser, get_current_user
 from app.supabase_client import supabase
 
 log = logging.getLogger(__name__)
@@ -142,3 +143,34 @@ def login(credentials: Credentials) -> LoginResponse:
         expires_at=session.expires_at,
         user=session.user.model_dump(mode="json"),
     )
+
+
+@router.post(
+    "/logout",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+    summary="Revoke the caller's session",
+    responses=UNAUTHORIZED,
+)
+def logout(current: CurrentUser = Depends(get_current_user)) -> Response:
+    """Protected, and it has to be: the token being revoked is the proof of who
+    is asking. The dependency has already verified it by the time this runs.
+    """
+    try:
+        # `admin` names the class, not the privilege. This particular call is
+        # user-scoped: it sends the caller's own JWT to Supabase's /logout, and
+        # that JWT is what authorises it. No service_role key is involved — the
+        # anon key in .env is all this needs.
+        supabase.auth.admin.sign_out(current.token)
+    except UNREACHABLE as exc:
+        raise _unavailable(exc) from exc
+    except AuthApiError as exc:
+        if exc.status in (401, 403):
+            raise ApiError(401, "Invalid or expired token") from exc
+        if exc.status >= 500:
+            raise ApiError(502, "Supabase rejected the logout request") from exc
+        raise ApiError(400, exc.message) from exc
+
+    # 204 means "done, and there is deliberately nothing to say". Returning a
+    # body with it would be a protocol violation, so this returns none.
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

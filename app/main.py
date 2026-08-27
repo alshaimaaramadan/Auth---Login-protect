@@ -38,8 +38,8 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(
     title="Auth - Login & Protect",
-    description="Authentication with Supabase Auth. Protected routes verify the token.",
-    version="0.4.0",
+    description="Authentication with Supabase Auth. Reusable guard and logout.",
+    version="0.5.0",
     lifespan=lifespan,
 )
 
