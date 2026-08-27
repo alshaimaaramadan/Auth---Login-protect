@@ -92,3 +92,13 @@ class LoginResponse(BaseModel):
         description="Unix timestamp at which the access token stops being accepted."
     )
     user: dict[str, Any]
+
+
+class PublicInfoResponse(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {"message": "Welcome stranger! This info is public."}
+        }
+    )
+
+    message: str
