@@ -1,0 +1,17 @@
+# Pinned exactly. A clone made in three months must install what this was
+# written and verified against, not whatever is newest that day.
+
+fastapi==0.141.1
+uvicorn[standard]==0.52.4
+
+# The Supabase SDK. Pulls in supabase-auth (the Auth/GoTrue client), which is
+# the only part of it this project actually uses.
+supabase==2.31.0
+
+# Reads .env into the process environment at startup.
+python-dotenv==1.2.3
+
+# Used directly for one thing only: the startup reachability probe against
+# Supabase. It is already an indirect dependency of the SDK; pinned here because
+# we import it ourselves and should say so.
+httpx==0.28.1
