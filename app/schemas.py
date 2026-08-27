@@ -94,6 +94,28 @@ class LoginResponse(BaseModel):
     user: dict[str, Any]
 
 
+class ProfileResponse(BaseModel):
+    """The private data behind GET /protected/profile."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "id": "0c9f1a4e-6f1e-4a2e-9f4b-2f1c0d3a5b7e",
+                "email": "test@example.com",
+                "role": "authenticated",
+                "created_at": "2026-08-26T10:00:00Z",
+                "last_sign_in_at": "2026-08-26T10:05:00Z",
+            }
+        }
+    )
+
+    id: str
+    email: str | None
+    role: str | None
+    created_at: str | None
+    last_sign_in_at: str | None
+
+
 class PublicInfoResponse(BaseModel):
     model_config = ConfigDict(
         json_schema_extra={

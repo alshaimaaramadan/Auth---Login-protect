@@ -1,28 +1,35 @@
-"""The locked door -- lock fitted, key not yet inspected.
+"""The locked door, with a guard on it.
 
-This stage does one half of the job: decide whether the caller presented
-something that looks like a bearer token, and refuse them if not. Whether the
-token is *real* is Stage 3's problem.
+Stage 2 checked that the caller presented something shaped like a token. This
+stage asks Supabase whether it is a real one.
 
-The header is parsed by hand here on purpose, because it is the part everyone
-gets wrong. `Authorization: Bearer <token>` is one string; the scheme and the
-token are separated by whitespace, the scheme is case-insensitive per RFC 7235,
-and every one of "missing header", "wrong scheme" and "Bearer with nothing after
-it" has to end at the same 401. Stage 4 replaces all of this with FastAPI's
-HTTPBearer, which has already thought about those cases -- but it is worth seeing
-what it is doing for you before handing it the job.
+The verification is a round trip, not a local decode. That matters: a JWT can be
+checked offline against the project's signing key, which is faster, but offline
+checking only proves the token was issued and has not expired yet. Asking
+Supabase also proves the session behind it still exists -- so a token belonging to
+a session that was logged out is refused here, even though it has not expired.
+
+The check still lives inside the route handler. Stage 4 lifts it out, because
+copying it into the second protected route is how the two of them start to differ.
 """
 
+from datetime import datetime
+
 from fastapi import APIRouter, Header, status
+from supabase import AuthApiError, AuthError
 
 from app.errors import ApiError
-from app.schemas import ErrorResponse
+from app.schemas import ErrorResponse, ProfileResponse
+from app.supabase_client import supabase
 
 router = APIRouter(
     prefix="/protected",
     tags=["protected"],
     responses={
-        401: {"model": ErrorResponse, "description": "Token missing or malformed."}
+        401: {
+            "model": ErrorResponse,
+            "description": "Token missing, malformed, expired, or rejected by Supabase.",
+        }
     },
 )
 
@@ -38,13 +45,38 @@ def _extract_bearer_token(authorization: str | None) -> str:
     return token.strip()
 
 
+def _iso(value: datetime | None) -> str | None:
+    return value.isoformat() if value else None
+
+
 @router.get(
     "/profile",
     status_code=status.HTTP_200_OK,
+    response_model=ProfileResponse,
     summary="The signed-in user's own profile",
 )
-def profile(authorization: str | None = Header(default=None)) -> dict[str, str]:
-    _extract_bearer_token(authorization)
-    # Deliberately not returning anything private yet: at this stage any
-    # well-formed string gets in, so there is nothing here worth protecting.
-    return {"message": "Token received. Verification arrives in Stage 3."}
+def profile(authorization: str | None = Header(default=None)) -> ProfileResponse:
+    token = _extract_bearer_token(authorization)
+
+    try:
+        response = supabase.auth.get_user(token)
+    except AuthApiError as exc:
+        raise ApiError(401, "Invalid or expired token") from exc
+    except AuthError as exc:
+        raise ApiError(401, "Invalid or expired token") from exc
+
+    if response is None or response.user is None:
+        raise ApiError(401, "Invalid or expired token")
+
+    # A chosen handful of fields, not the whole Supabase user record. The full
+    # record carries identities and provider metadata the account's own owner has
+    # no need for; listing fields explicitly also means a future Supabase release
+    # cannot quietly widen this response.
+    user = response.user
+    return ProfileResponse(
+        id=user.id,
+        email=user.email,
+        role=user.role,
+        created_at=_iso(user.created_at),
+        last_sign_in_at=_iso(user.last_sign_in_at),
+    )
