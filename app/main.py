@@ -8,6 +8,8 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.config import settings
+from app.errors import register_error_handlers
+from app.routers import auth
 from app.supabase_client import check_connection
 
 logging.basicConfig(
@@ -36,10 +38,15 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(
     title="Auth - Login & Protect",
-    description="Authentication with Supabase Auth. Routes arrive in later stages.",
-    version="0.1.0",
+    description="Authentication with Supabase Auth. Sign up and log in.",
+    version="0.2.0",
     lifespan=lifespan,
 )
+
+
+register_error_handlers(app)
+
+app.include_router(auth.router)
 
 
 @app.get("/")
